@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manga Translator Pro</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* CSS Variables for easy theme management */
+        :root {
+            --primary-color: #007AFF;
+            --background-color: #F7F8FC;
+            --container-bg-color: #FFFFFF;
+            --border-color: #E0E0E0;
+            --text-color: #1A1A1A;
+            --text-secondary-color: #6B7280;
+            --button-hover-bg: #F3F4F6;
+        }
+
+        /* General Body Styles */
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 2rem;
+            background-color: var(--background-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+        }
+
+        /* Main Application Container */
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            background: var(--container-bg-color);
+            padding: 1.5rem;
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+            border: 1px solid var(--border-color);
+        }
+
+        /* Header/Controls Section */
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+            /* --- MODIFICATION: Added for sticky menu --- */
+            position: sticky;
+            top: 0;
+            background-color: var(--container-bg-color);
+            z-index: 50;
+            padding-top: 1.5rem; /* Add padding to the top to match the bottom */
+            margin-left: -1.5rem; /* Counteract parent padding */
+            margin-right: -1.5rem; /* Counteract parent padding */
+            padding-left: 1.5rem;
+            padding-right: 1.5rem;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        
+        .separator {
+            width: 1px;
+            height: 24px;
+            background-color: var(--border-color);
+        }
+
+        /* General Button Styles */
+        .control-button, .language-select {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.6rem 1rem;
+            font-size: 0.9rem;
+            font-weight: 500;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background-color: var(--container-bg-color);
+            cursor: pointer;
+            transition: background-color 0.2s, box-shadow 0.2s;
+            color: var(--text-color);
+        }
+
+        .control-button:hover, .language-select:hover {
+            background-color: var(--button-hover-bg);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        
+        .control-button:disabled {
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+
+        .control-button svg {
+            width: 16px;
+            height: 16px;
+            color: var(--text-secondary-color);
+        }
+        
+        #imageInput {
+            display: none;
+        }
+
+        .language-select {
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%236B7280' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 0.75rem center;
+            padding-right: 2.5rem;
+        }
+
+        .main-workspace {
+            position: relative;
+        }
+
+        .canvas-container {
+            position: relative;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            overflow: auto;
+            background-color: #fafafa;
+            height: 600px;
+            display: flex;
+            justify-content: flex-start;
+            align-items: flex-start;
+        }
+
+        #displayCanvas {
+            display: block;
+            cursor: crosshair;
+            transform-origin: top left;
+        }
+
+        #overlay-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            transform-origin: top left;
+        }
+
+        .side-panel {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 90%;
+            max-width: 450px;
+            background-color: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 16px;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            z-index: 10;
+            display: none;
+        }
+
+        .side-panel h3 {
+            margin: 0;
+            font-size: 1.1rem;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        .side-panel textarea {
+            width: 100%;
+            height: 200px;
+            resize: vertical;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 0.75rem;
+            font-size: 0.9rem;
+            font-family: 'Inter', sans-serif;
+            background-color: rgba(255, 255, 255, 0.8);
+        }
+        
+        .side-panel textarea:focus {
+            outline: 2px solid var(--primary-color);
+        }
+
+        .side-panel button {
+            width: 100%;
+            padding: 0.8rem;
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: white;
+            background-color: var(--primary-color);
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        .translation-overlay {
+            position: absolute;
+            text-align: center;
+            box-sizing: border-box;
+            padding: 3px;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Comic Sans MS', 'Anime Ace', sans-serif;
+            font-weight: bold;
+            cursor: pointer;
+            pointer-events: all;
+        }
+
+        .translation-overlay:hover {
+            outline: 2px dashed var(--primary-color);
+        }
+        
+        .loader-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(5px);
+            display: none; justify-content: center; align-items: center;
+            z-index: 1000; color: white; flex-direction: column;
+        }
+        .spinner {
+            border: 6px solid #f3f3f3; border-top: 6px solid var(--primary-color);
+            border-radius: 50%; width: 50px; height: 50px;
+            animation: spin 1s linear infinite;
+        }
+        #loader-text { margin-top: 20px; font-size: 1rem; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="controls">
+            <div class="control-group">
+                <label for="imageInput" class="control-button">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M.5 9.9a.5.5 0 0 1 .5-.5h15a.5.5 0 0 1 0 1H1a.5.5 0 0 1-.5-.5z"/><path d="M8 1a.5.5 0 0 1 .5.5v10.793l2.146-2.147a.5.5 0 0 1 .708.708l-3 3a.5.5 0 0 1-.708 0l-3-3a.5.5 0 1 1 .708-.708L7.5 12.293V1.5A.5.5 0 0 1 8 1z"/></svg>
+                    Upload Image
+                </label>
+                <input type="file" id="imageInput" accept="image/*">
+                
+                <button type="button" id="processAreaBtn" class="control-button" disabled>
+                    Process Area
+                </button>
+
+                <button type="button" id="multiColumnBtn" class="control-button" disabled>
+                    Multi-Kolom
+                </button>
+                
+                <button type="button" id="undoBtn" class="control-button" title="Undo">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 3a5 5 0 1 1-4.546 2.914.5.5 0 0 0-.908-.417A6 6 0 1 0 8 2v1z"/><path d="M8 4.466V.534a.25.25 0 0 0-.41-.192L5.23 2.308a.25.25 0 0 0 0 .384l2.36 1.966A.25.25 0 0 0 8 4.466z"/></svg>
+                 </button>
+                
+                <div class="separator"></div>
+
+                <button type="button" id="zoomOutBtn" class="control-button" title="Zoom Out">-</button>
+                <button type="button" id="zoomResetBtn" class="control-button" title="Reset Zoom">100%</button>
+                <button type="button" id="zoomInBtn" class="control-button" title="Zoom In">+</button>
+
+                <div class="separator"></div>
+                
+                <label for="opacitySlider" style="font-size: 0.9rem; color: var(--text-secondary-color);">BG Opacity:</label>
+                <input type="range" id="opacitySlider" min="0" max="1" value="0.8" step="0.05" style="width: 100px;">
+                <span id="opacityValue" style="font-size: 0.9rem; width: 35px;">80%</span>
+                
+                <div class="separator"></div>
+
+                <button type="button" id="downloadBtn" class="control-button" disabled>
+                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5z"/><path d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708l3 3z"/></svg>
+                    Download
+                </button>
+            </div>
+            <div class="control-group">
+                <select id="langSelect" class="language-select">
+                    <option value="jpn" selected>Japanese</option>
+                    <option value="eng">English</option>
+                </select>
+                <select id="psmSelect" class="language-select">
+                    <option value="11" selected>Mode: Komik</option>
+                    <option value="3">Mode: Otomatis</option>
+                    <option value="6">Mode: 1 Blok</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="main-workspace">
+            <div class="canvas-container" id="canvas-container">
+                 <canvas id="displayCanvas"></canvas>
+                 <div id="overlay-container"></div>
+            </div>
+
+            <div id="ocr-panel" class="side-panel">
+                <h3>Edit Teks OCR</h3>
+                <textarea id="ocr-textarea" placeholder="Teks hasil OCR akan muncul di sini..."></textarea>
+                <button id="confirmOcrBtn">Terjemahkan</button>
+            </div>
+
+            <div id="translation-panel" class="side-panel">
+                <h3>Edit Terjemahan</h3>
+                <textarea id="translation-textarea" placeholder="Teks terjemahan akan muncul di sini untuk diedit..."></textarea>
+                <button id="confirmTranslationBtn">Perbarui Teks</button>
+            </div>
+        </div>
+    </div>
+    
+    <div class="loader-overlay" id="loader">
+        <div class="spinner"></div>
+        <p id="loader-text">Memproses...</p>
+        <p id="loader-timer" style="margin-top: 8px; font-size: 1.1rem;"></p>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
